@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Shred Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #121214;
+    --surface: #1B1B1F;
+    --surface-2: #25252B;
+    --border: #313138;
+    --text: #F4F3EF;
+    --text-muted: #8E8D96;
+    --accent: #FF6A39;
+    --accent-soft: rgba(255,106,57,0.14);
+    --make: #4ADE80;
+    --make-bg: rgba(74,222,128,0.12);
+    --miss: #5B5A62;
+    --miss-bg: rgba(91,90,98,0.18);
+    --stage0: #FF6A39;
+    --stage1: #FBBF24;
+    --stage2: #4ADE80;
+    --stage3: #60A5FA;
+    --radius: 10px;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  h1, h2, h3, .serif { font-family: 'Newsreader', serif; font-weight: 600; margin: 0; color: var(--text); }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  .container { max-width: 600px; margin: 0 auto; padding: 0 16px 24px; }
+
+  #appView { padding-bottom: 76px; }
+
+  /* deck icon */
+  .deck-icon { flex-shrink: 0; display: block; }
+  .deck-icon path { fill: currentColor; }
+  .deck-icon circle { fill: var(--bg); }
+
+  /* ===================== APP HEADER ===================== */
+  .app-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 18px 0; border-bottom: 1px solid var(--border); margin-bottom: 16px;
+  }
+  .app-header h1 { font-size: 22px; display: flex; align-items: center; gap: 10px; }
+  .app-header .save-indicator {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-muted);
+    letter-spacing: 0.08em; text-transform: uppercase;
+  }
+
+  /* ===================== TAB BAR / PANELS ===================== */
+  .tabbar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: var(--surface); border-top: 1px solid var(--border);
+    background-image:
+      radial-gradient(circle at 12% 30%, rgba(255,255,255,0.025) 1px, transparent 1.5px),
+      radial-gradient(circle at 38% 70%, rgba(255,255,255,0.02) 1px, transparent 1.5px),
+      radial-gradient(circle at 64% 35%, rgba(255,255,255,0.025) 1px, transparent 1.5px),
+      radial-gradient(circle at 88% 65%, rgba(255,255,255,0.02) 1px, transparent 1.5px);
+    background-size: 22px 22px;
+    display: flex; z-index: 50; padding-bottom: env(safe-area-inset-bottom);
+  }
+  .tab-btn {
+    flex: 1; background: none; border: none; color: var(--text-muted);
+    font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 500;
+    padding: 10px 0 8px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .tab-btn .icon { font-size: 18px; }
+  .tab-btn.active { color: var(--accent); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ===================== SHARED CARDS ===================== */
+  .section-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+  .section-title { font-size: 18px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .section-title .hint { font-size: 11px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; font-weight: 400; }
+
+  .field-label { display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin: 18px 0 8px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .field-label:first-of-type { margin-top: 0; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { background: var(--surface-2); border: 1px solid var(--border); color: var(--text-muted); padding: 8px 15px; border-radius: 99px; font-size: 13.5px; font-weight: 500; cursor: pointer; transition: all .15s; user-select: none; }
+  .chip.active { background: var(--accent); border-color: var(--accent); color: #1A0D06; }
+  .chip.tag.active { background: var(--surface); border-color: var(--text); color: var(--text); }
+  .chip.add-chip { border-style: dashed; color: var(--accent); }
+
+  .row-2 { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  input[type="date"], input[type="text"], input[type="url"], select {
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 8px; padding: 10px 12px; font-family: 'JetBrains Mono', monospace; font-size: 13px; outline: none;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); opacity: 0.6; }
+  input[type="text"], input[type="url"] { font-family: 'Inter', sans-serif; width: 100%; }
+  input:focus, select:focus { border-color: var(--accent); }
+  .date-nudge { background: var(--surface-2); border: 1px solid var(--border); color: var(--text-muted); border-radius: 8px; width: 38px; height: 38px; font-size: 16px; cursor: pointer; }
+  .date-nudge:hover { color: var(--text); border-color: var(--accent); }
+
+  .tally { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .tally-cell { aspect-ratio: 1; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--text-muted); cursor: pointer; transition: all .1s; }
+  .tally-cell.make { background: var(--make-bg); border-color: var(--make); color: var(--make); }
+  .tally-cell.miss { background: var(--miss-bg); border-color: var(--miss); color: var(--miss); text-decoration: line-through; }
+  .tally-summary { display: flex; justify-content: space-between; margin-top: 10px; font-size: 12.5px; color: var(--text-muted); }
+  .tally-score { font-family: 'JetBrains Mono', monospace; font-weight: 600; color: var(--text); }
+
+  textarea.note { width: 100%; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-family: 'Inter', sans-serif; font-size: 14px; resize: vertical; min-height: 70px; outline: none; color: var(--text); }
+  textarea.note:focus { border-color: var(--accent); }
+  textarea.note::placeholder { color: var(--text-muted); }
+
+  .video-attach { border: 1px dashed var(--border); border-radius: 8px; padding: 12px; display: flex; align-items: center; gap: 12px; cursor: pointer; background: var(--surface-2); }
+  .video-attach input { display: none; }
+  .video-attach .icon { font-size: 20px; }
+  .video-attach .label { font-size: 13px; color: var(--text-muted); }
+  .video-preview { margin-top: 10px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+  .video-preview video { width: 100%; display: block; max-height: 200px; background: #000; }
+
+  .primary-btn {
+    background: var(--accent); color: #1A0D06; border: none;
+    padding: 14px; font-size: 15px; font-family: 'Inter', sans-serif; font-weight: 700;
+    border-radius: 8px; cursor: pointer; letter-spacing: 0.01em;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .primary-btn.form { width: 100%; margin-top: 18px; }
+  .primary-btn:disabled { background: var(--surface-2); color: var(--text-muted); cursor: not-allowed; }
+
+  .ghost-btn { background: transparent; border: 1px solid var(--border); color: var(--text-muted); font-size: 13px; cursor: pointer; padding: 9px 14px; border-radius: 8px; font-weight: 500; }
+  .ghost-btn:hover { color: var(--text); border-color: var(--accent); }
+  .save-status { font-size: 12px; color: var(--text-muted); text-align: center; margin-top: 8px; min-height: 16px; }
+  .list-empty { color: var(--text-muted); font-size: 13px; text-align: center; padding: 24px 0; }
+
+  .data-row { display: flex; justify-content: space-between; align-items: flex-start; padding: 13px 0; border-bottom: 1px solid var(--border); gap: 10px; }
+  .data-row:last-child { border-bottom: none; }
+  .data-primary { font-weight: 600; font-size: 14.5px; }
+  .data-secondary { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+  .data-metric { font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 600; text-align: right; }
+  .metric-good { color: var(--make); }
+  .gate-banner { margin-top: 6px; display: inline-block; background: var(--make-bg); color: var(--make); border: 1px solid var(--make); font-family: 'JetBrains Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 8px; border-radius: 4px; }
+
+  /* SVG chart */
+  .chart-wrap { width: 100%; }
+  .chart-wrap svg { width: 100%; height: auto; display: block; }
+  .chart-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; font-size: 11px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
+  .chart-legend .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:4px; vertical-align: middle; }
+
+  /* history */
+  .hist-item { padding: 12px 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; gap: 10px; }
+  .hist-item:last-child { border-bottom: none; }
+  .hist-date { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
+  .hist-tags { font-size: 11px; color: var(--accent); margin-top: 3px; font-family: 'JetBrains Mono', monospace; }
+  .hist-note { font-size: 12px; color: var(--text-muted); margin-top: 4px; font-style: italic; }
+  .hist-video { font-size: 11px; color: var(--make); margin-top: 4px; }
+  .demo-badge { font-size: 9px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); border: 1px solid var(--border); border-radius: 3px; padding: 1px 5px; margin-left: 6px; }
+  .del-btn { background: none; border: none; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; font-size: 11px; cursor: pointer; padding: 3px 0; }
+  .del-btn:hover { color: #f87171; }
+
+  /* library */
+  .learn-card { display: flex; align-items: center; gap: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin-bottom: 10px; }
+  .learn-thumb { width: 80px; height: 45px; border-radius: 6px; object-fit: cover; flex-shrink: 0; background: var(--surface-2); }
+  .learn-thumb.placeholder { display: flex; align-items: center; justify-content: center; font-size: 18px; color: var(--text-muted);
+    background-image:
+      radial-gradient(circle at 30% 30%, rgba(255,255,255,0.06) 1px, transparent 1.5px),
+      radial-gradient(circle at 65% 60%, rgba(255,255,255,0.05) 1px, transparent 1.5px);
+    background-size: 7px 7px, 8px 8px;
+  }
+  .learn-thumb-link { flex-shrink: 0; }
+  .learn-info { flex: 1; min-width: 0; }
+  .learn-trick { font-size: 14.5px; font-weight: 600; margin-bottom: 2px; }
+  .learn-source { font-size: 11.5px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .learn-actions { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+  .learn-actions button { background: none; border: 1px solid var(--border); color: var(--text-muted); font-family: 'JetBrains Mono', monospace; font-size: 10px; cursor: pointer; padding: 4px 8px; border-radius: 5px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .learn-actions button:hover { color: var(--text); border-color: var(--accent); }
+
+  .row-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .row-actions .ghost-btn { flex: 1; min-width: 120px; text-align: center; }
+
+  @media (max-width: 380px) { .app-header h1 { font-size: 19px; } }
+</style>
+</head>
+<body>
+
+<div id="appView">
+  <div class="container">
+    <div class="app-header">
+      <h1>
+        <svg class="deck-icon" width="26" height="17" viewBox="0 0 44 20" xmlns="http://www.w3.org/2000/svg" style="color:var(--accent);">
+          <path d="M4 6 C4 3 7 1 12 1 H32 C37 1 40 3 40 6 V8 C40 12 37 14 32 14 H12 C7 14 4 12 4 8 Z"/>
+          <circle cx="11" cy="17" r="3"/>
+          <circle cx="33" cy="17" r="3"/>
+        </svg>
+        Shred Log
+      </h1>
+      <span class="save-indicator" id="saveIndicator"></span>
+    </div>
+
+    <!-- LOG TAB -->
+    <div class="tab-panel active" id="tab-log">
+      <div class="section-card">
+        <div class="section-title">Record Session</div>
+
+        <label class="field-label">Skill Focus</label>
+        <div class="chips" id="trickChips"></div>
+        <a class="ghost-btn" id="tutorialLink" target="_blank" rel="noopener" style="display:inline-block; margin-top:10px;">&#9654; Watch tutorial</a>
+
+        <label class="field-label">Stage Context</label>
+        <div class="chips" id="stageChips"></div>
+
+        <label class="field-label">Session Date</label>
+        <div class="row-2">
+          <button class="date-nudge" id="dateBack">&larr;</button>
+          <input type="date" id="dateInput" />
+          <button class="date-nudge" id="dateFwd">&rarr;</button>
+          <button class="ghost-btn" id="dateToday">Today</button>
+        </div>
+
+        <label class="field-label">Attempt Cluster</label>
+        <div class="tally" id="tally"></div>
+        <div class="tally-summary">
+          <span>Tap to log attempts</span>
+          <span class="tally-score" id="tallyScore">0/10</span>
+        </div>
+
+        <label class="field-label">Primary Failure Mode</label>
+        <div class="chips" id="tagChips"></div>
+
+        <label class="field-label">Session Notes</label>
+        <textarea class="note" id="noteInput" placeholder="Add qualitative observations here..."></textarea>
+
+        <label class="field-label">Attempt Clip (optional)</label>
+        <label class="video-attach" id="videoAttach">
+          <span class="icon">&#127909;</span>
+          <span class="label" id="videoLabel">Tap to attach a clip from this session</span>
+          <input type="file" accept="video/*" id="videoInput" />
+        </label>
+        <div class="video-preview" id="videoPreview" style="display:none;"><video id="videoEl" controls></video></div>
+
+        <button class="primary-btn form" id="saveBtn">Log Cluster</button>
+        <div class="save-status" id="saveStatus"></div>
+      </div>
+    </div>
+
+    <!-- PROGRESS TAB -->
+    <div class="tab-panel" id="tab-progress">
+      <div class="section-card">
+        <div class="section-title">
+          Consistency Over Time
+          <select id="chartSkill"></select>
+        </div>
+        <div class="chart-wrap" id="progressChart"></div>
+        <div class="chart-legend">
+          <span><span class="dot" style="background:var(--stage0)"></span>Static</span>
+          <span><span class="dot" style="background:var(--stage1)"></span>Rolling</span>
+          <span><span class="dot" style="background:var(--stage2)"></span>Speed</span>
+          <span><span class="dot" style="background:var(--stage3)"></span>Combo</span>
+          <span style="margin-left:auto;">- - - 70% gate</span>
+        </div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-title">Current Progression <span class="hint">last 3 clusters</span></div>
+        <div id="summaryList"><div class="list-empty">No active data yet.</div></div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-title">Demo Data</div>
+        <div class="data-secondary" style="margin-bottom:10px;">Generate a synthetic 8-week history to test charts, or clear it out.</div>
+        <div class="row-actions">
+          <button class="ghost-btn" id="genDemoBtn">Generate demo history</button>
+          <button class="ghost-btn" id="clearDemoBtn">Clear demo data</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LIBRARY TAB -->
+    <div class="tab-panel" id="tab-library">
+      <div class="section-card">
+        <div class="section-title">
+          Tutorial Library
+          <button class="ghost-btn" id="addLibraryBtn">+ Add Link</button>
+        </div>
+        <div class="data-secondary" style="margin-bottom:14px;">Tap a thumbnail to watch. Use Edit to set or change the link for any skill.</div>
+        <div id="learnGrid"></div>
+      </div>
+    </div>
+
+    <!-- HISTORY TAB -->
+    <div class="tab-panel" id="tab-history">
+      <div class="section-card">
+        <div class="section-title">Session Log</div>
+        <div id="historyList"><div class="list-empty">Nothing logged yet.</div></div>
+        <div class="row-actions">
+          <button class="ghost-btn" id="exportBtn">Export CSV</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB BAR -->
+  <div class="tabbar">
+    <button class="tab-btn active" data-tab="log"><span class="icon">&#9673;</span>Log</button>
+    <button class="tab-btn" data-tab="progress"><span class="icon">&#8599;</span>Progress</button>
+    <button class="tab-btn" data-tab="library"><span class="icon">&#9654;</span>Library</button>
+    <button class="tab-btn" data-tab="history"><span class="icon">&#8801;</span>History</button>
+  </div>
+</div>
+
+<script>
+const DEFAULT_TRICKS = ['Ollie', 'Pop Shuvit', 'Kickflip', 'Tre Flip', '50-50 Grind'];
+const STAGES = ['Static Focus', 'Controlled Roll', 'Full Speed', 'Line Integration'];
+const STAGE_COLORS = ['#FF6A39', '#FBBF24', '#4ADE80', '#60A5FA'];
+const TAGS = ['Under-rotated', 'Over-rotated', 'Foot Slip', 'Bailed', 'No Pop', 'Timing'];
+
+// localStorage keys
+const STORAGE_KEY = 'shredlog-entries';
+const TRICKS_KEY = 'shredlog-tricks';
+const TUTORIALS_KEY = 'shredlog-tutorials';
+
+// Starting tutorial links (Skate IQ / Mitchie Brusco where verified).
+// Each entry: { url, source }. Anything not listed here has no link until you add one.
+const DEFAULT_TUTORIALS = {
+  'Ollie':    { url: 'https://www.youtube.com/watch?v=hnqg_fkBkNM', source: 'Skate IQ — "The Only Ollie Tutorial You\u2019ll Ever Need"' },
+  'Kickflip': { url: 'https://www.youtube.com/watch?v=_JJnOdQSgYA', source: 'Skate IQ — Quick and Easy Kickflip Tutorial' },
+};
+
+let entries = [];
+let tricks = [...DEFAULT_TRICKS];
+let tutorials = {...DEFAULT_TUTORIALS};
+let attachedVideoUrl = null;
+let attachedVideoName = null;
+
+let state = { trick: null, stage: 0, date: todayStr(), results: Array(10).fill(null), tags: [] };
+
+const $ = id => document.getElementById(id);
+
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function addDays(dateStr, n) {
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function fmtDate(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00');
+  return d.toLocaleDateString(undefined, { month:'short', day:'numeric' });
+}
+
+// ---------- YouTube helpers ----------
+function youtubeId(url) {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    if (u.hostname.includes('youtu.be')) return u.pathname.slice(1).split('/')[0] || null;
+    if (u.hostname.includes('youtube.com')) {
+      if (u.searchParams.get('v')) return u.searchParams.get('v');
+      const m = u.pathname.match(/\/(embed|shorts)\/([^/?]+)/);
+      if (m) return m[2];
+    }
+  } catch (e) {}
+  return null;
+}
+function tutorialFor(skill) {
+  const t = tutorials[skill];
+  if (!t || !t.url) return null;
+  const id = youtubeId(t.url);
+  return {
+    url: t.url,
+    source: t.source || t.url,
+    thumb: id ? ('https://img.youtube.com/vi/' + id + '/hqdefault.jpg') : null
+  };
+}
+
+// ---------- Tabs ----------
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    $('tab-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'progress') renderChart();
+  };
+});
+
+function flashStatus(msg, isError) {
+  const el = $('saveStatus');
+  el.textContent = msg;
+  el.style.color = isError ? '#f87171' : 'var(--text-muted)';
+  setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 2000);
+}
+function flashSaved() {
+  const el = $('saveIndicator');
+  el.textContent = 'saved';
+  setTimeout(() => { if (el.textContent === 'saved') el.textContent = ''; }, 1200);
+}
+
+// ---------- Storage (localStorage — persists on this device/browser) ----------
+function loadAll() {
+  try {
+    const t = localStorage.getItem(TRICKS_KEY);
+    if (t) tricks = JSON.parse(t);
+  } catch (e) {}
+  try {
+    const e2 = localStorage.getItem(STORAGE_KEY);
+    if (e2) entries = JSON.parse(e2);
+  } catch (e) { entries = []; }
+  try {
+    const tu = localStorage.getItem(TUTORIALS_KEY);
+    if (tu) tutorials = JSON.parse(tu);
+  } catch (e) {}
+
+  if (!state.trick && tricks.length) state.trick = tricks[0];
+
+  renderLearnGrid();
+  renderChartSkillOptions();
+  renderUI();
+}
+function saveData() {
+  try {
+    localStorage.setItem(TRICKS_KEY, JSON.stringify(tricks));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    localStorage.setItem(TUTORIALS_KEY, JSON.stringify(tutorials));
+    flashSaved();
+  } catch (e) {
+    console.error('Storage error:', e);
+    flashStatus('Could not save locally', true);
+  }
+}
+
+// ---------- Render: form controls ----------
+function renderUI() {
+  renderTrickChips();
+  renderStageChips();
+  renderTally();
+  renderTagChips();
+  renderSummary();
+  renderHistory();
+  renderTutorialLink();
+  renderChartSkillOptions();
+  $('dateInput').value = state.date;
+  updateSaveBtn();
+}
+
+function renderTutorialLink() {
+  const link = $('tutorialLink');
+  if (!state.trick) { link.style.display = 'none'; return; }
+  const t = tutorialFor(state.trick);
+  if (!t) {
+    link.style.display = 'inline-block';
+    link.removeAttribute('href');
+    link.textContent = '+ Add a tutorial link for ' + state.trick + ' (Library tab)';
+    link.onclick = (e) => { e.preventDefault(); switchTab('library'); };
+    return;
+  }
+  link.onclick = null;
+  link.href = t.url;
+  link.textContent = '\u25B6 ' + state.trick + ' — ' + t.source;
+  link.style.display = 'inline-block';
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
+  if (name === 'progress') renderChart();
+}
+
+function renderTrickChips() {
+  const el = $('trickChips');
+  el.innerHTML = '';
+  tricks.forEach(t => {
+    const c = document.createElement('div');
+    c.className = 'chip' + (state.trick === t ? ' active' : '');
+    c.textContent = t;
+    c.onclick = () => { state.trick = t; renderTrickChips(); renderTutorialLink(); updateSaveBtn(); };
+    el.appendChild(c);
+  });
+  const add = document.createElement('div');
+  add.className = 'chip add-chip';
+  add.textContent = '+ Add skill';
+  add.onclick = addCustomTrick;
+  el.appendChild(add);
+}
+
+async function addCustomTrick() {
+  const name = prompt('New skill name:');
+  if (!name) return;
+  const trimmed = name.trim();
+  if (!trimmed || tricks.includes(trimmed)) return;
+  tricks.push(trimmed);
+  state.trick = trimmed;
+
+  const url = prompt('Optional: paste a tutorial video link for "' + trimmed + '" (or leave blank):');
+  if (url && url.trim()) {
+    const source = prompt('Optional: short label for this video (e.g. channel/title):') || url.trim();
+    tutorials[trimmed] = { url: url.trim(), source: source };
+  }
+
+  saveData();
+  renderLearnGrid();
+  renderUI();
+}
+
+function renderStageChips() {
+  const el = $('stageChips');
+  el.innerHTML = '';
+  STAGES.forEach((s, i) => {
+    const c = document.createElement('div');
+    c.className = 'chip' + (state.stage === i ? ' active' : '');
+    c.textContent = s;
+    c.onclick = () => { state.stage = i; renderStageChips(); };
+    el.appendChild(c);
+  });
+}
+function renderTally() {
+  const el = $('tally');
+  el.innerHTML = '';
+  state.results.forEach((r, i) => {
+    const c = document.createElement('div');
+    c.className = 'tally-cell' + (r === true ? ' make' : r === false ? ' miss' : '');
+    c.textContent = (i + 1);
+    c.onclick = () => {
+      if (r === null) state.results[i] = true;
+      else if (r === true) state.results[i] = false;
+      else state.results[i] = null;
+      renderTally();
+      updateSaveBtn();
+    };
+    el.appendChild(c);
+  });
+  const attempted = state.results.filter(r => r !== null).length;
+  const made = state.results.filter(r => r === true).length;
+  $('tallyScore').textContent = `${made}/${attempted || 0}`;
+}
+function updateSaveBtn() {
+  const attempted = state.results.filter(r => r !== null).length;
+  $('saveBtn').disabled = !(state.trick && attempted > 0);
+}
+function renderTagChips() {
+  const el = $('tagChips');
+  el.innerHTML = '';
+  TAGS.forEach(tag => {
+    const c = document.createElement('div');
+    c.className = 'chip tag' + (state.tags.includes(tag) ? ' active' : '');
+    c.textContent = tag;
+    c.onclick = () => {
+      if (state.tags.includes(tag)) state.tags = state.tags.filter(x => x !== tag);
+      else state.tags.push(tag);
+      renderTagChips();
+    };
+    el.appendChild(c);
+  });
+}
+
+// ---------- Date controls ----------
+$('dateInput').onchange = (e) => { state.date = e.target.value || todayStr(); };
+$('dateBack').onclick = () => { state.date = addDays(state.date, -1); $('dateInput').value = state.date; };
+$('dateFwd').onclick = () => {
+  const next = addDays(state.date, 1);
+  if (next <= todayStr()) { state.date = next; $('dateInput').value = state.date; }
+};
+$('dateToday').onclick = () => { state.date = todayStr(); $('dateInput').value = state.date; };
+
+// ---------- Video attach ----------
+$('videoInput').onchange = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (attachedVideoUrl) URL.revokeObjectURL(attachedVideoUrl);
+  attachedVideoUrl = URL.createObjectURL(file);
+  attachedVideoName = file.name;
+  $('videoLabel').textContent = file.name;
+  $('videoEl').src = attachedVideoUrl;
+  $('videoPreview').style.display = 'block';
+};
+
+// ---------- Save cluster ----------
+$('saveBtn').onclick = () => {
+  const attempted = state.results.filter(r => r !== null).length;
+  const made = state.results.filter(r => r === true).length;
+  if (!state.trick || attempted === 0) return;
+
+  const entry = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2,5),
+    date: state.date,
+    ts: new Date().toISOString(),
+    trick: state.trick,
+    stage: state.stage,
+    made, attempted,
+    tags: [...state.tags],
+    note: $('noteInput').value.trim(),
+    videoName: attachedVideoName || null
+  };
+
+  entries.unshift(entry);
+  $('saveBtn').disabled = true;
+  saveData();
+  flashStatus('Cluster logged for ' + fmtDate(entry.date));
+
+  state.results = Array(10).fill(null);
+  state.tags = [];
+  $('noteInput').value = '';
+  if (attachedVideoUrl) URL.revokeObjectURL(attachedVideoUrl);
+  attachedVideoUrl = null; attachedVideoName = null;
+  $('videoInput').value = '';
+  $('videoLabel').textContent = 'Tap to attach a clip from this session';
+  $('videoPreview').style.display = 'none';
+
+  renderUI();
+  renderChart();
+};
+
+// ---------- Summary / gates ----------
+function groupEntries() {
+  const groups = {};
+  entries.forEach(e => {
+    const key = e.trick + '|' + e.stage;
+    if (!groups[key]) groups[key] = [];
+    groups[key].push(e);
+  });
+  Object.values(groups).forEach(list => list.sort((a,b) => (a.date+a.ts).localeCompare(b.date+b.ts)));
+  return groups;
+}
+
+function renderSummary() {
+  const el = $('summaryList');
+  if (entries.length === 0) {
+    el.innerHTML = '<div class="list-empty">No active data yet. Log a cluster to begin analysis.</div>';
+    return;
+  }
+  const groups = groupEntries();
+  const sorted = Object.entries(groups).sort((a,b) => {
+    const aLast = a[1][a[1].length-1], bLast = b[1][b[1].length-1];
+    return (bLast.date+bLast.ts).localeCompare(aLast.date+aLast.ts);
+  });
+
+  el.innerHTML = '';
+  sorted.forEach(([key, list]) => {
+    const [trick, stageStr] = key.split('|');
+    const stage = parseInt(stageStr);
+    const recent = list.slice(-3);
+    const totalMade = recent.reduce((s,e)=>s+e.made,0);
+    const totalAtt = recent.reduce((s,e)=>s+e.attempted,0);
+    const pct = Math.round(100*totalMade/totalAtt);
+
+    const last2 = list.slice(-2);
+    const gateCleared = last2.length===2 && last2.every(e => (e.made/e.attempted) >= 0.7);
+
+    const row = document.createElement('div');
+    row.innerHTML = `
+      <div class="data-row">
+        <div>
+          <div class="data-primary">${trick}</div>
+          <div class="data-secondary">${STAGES[stage]} &middot; ${list.length} cluster${list.length>1?'s':''}</div>
+          ${gateCleared ? '<div class="gate-banner">Gate cleared</div>' : ''}
+        </div>
+        <div class="data-metric ${pct>=70?'metric-good':''}">${pct}%</div>
+      </div>`;
+    el.appendChild(row);
+  });
+}
+
+// ---------- Chart (dependency-free SVG) ----------
+function renderChartSkillOptions() {
+  const sel = $('chartSkill');
+  const prev = sel.value;
+  sel.innerHTML = '';
+  const skillsWithData = [...new Set(entries.map(e => e.trick))];
+  const list = skillsWithData.length ? skillsWithData : tricks;
+  list.forEach(t => {
+    const o = document.createElement('option');
+    o.value = t; o.textContent = t;
+    sel.appendChild(o);
+  });
+  if (list.includes(prev)) sel.value = prev;
+  sel.onchange = renderChart;
+}
+
+function renderChart() {
+  const container = $('progressChart');
+  if (!container) return;
+  const sel = $('chartSkill');
+  const skill = sel.value;
+  const data = entries
+    .filter(e => e.trick === skill)
+    .sort((a,b) => (a.date+a.ts).localeCompare(b.date+b.ts));
+
+  if (data.length === 0) {
+    container.innerHTML = '<div class="list-empty">No clusters logged for this skill yet.</div>';
+    return;
+  }
+
+  const W = 600, H = 240;
+  const padL = 36, padR = 12, padT = 14, padB = 28;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const pcts = data.map(e => Math.round(100 * e.made / e.attempted));
+  const n = data.length;
+  const xStep = n > 1 ? plotW / (n - 1) : 0;
+  const x = i => padL + (n > 1 ? i * xStep : plotW/2);
+  const y = v => padT + plotH - (v/100)*plotH;
+
+  let grid = '';
+  [0,25,50,75,100].forEach(v => {
+    grid += `<line x1="${padL}" y1="${y(v)}" x2="${W-padR}" y2="${y(v)}" stroke="#1f1f24" stroke-width="1"/>`;
+    grid += `<text x="${padL-8}" y="${y(v)+3}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="9" fill="#8E8D96">${v}</text>`;
+  });
+  grid += `<line x1="${padL}" y1="${y(70)}" x2="${W-padR}" y2="${y(70)}" stroke="#8E8D96" stroke-width="1" stroke-dasharray="4,4"/>`;
+
+  const linePath = pcts.map((p,i) => (i===0?'M':'L') + x(i).toFixed(1) + ',' + y(p).toFixed(1)).join(' ');
+  const areaPath = linePath + ` L ${x(n-1).toFixed(1)},${y(0)} L ${x(0).toFixed(1)},${y(0)} Z`;
+
+  let points = '';
+  pcts.forEach((p,i) => {
+    const color = STAGE_COLORS[data[i].stage] || STAGE_COLORS[0];
+    points += `<circle cx="${x(i).toFixed(1)}" cy="${y(p).toFixed(1)}" r="3.5" fill="${color}" stroke="#121214" stroke-width="1.5"/>`;
+  });
+
+  let labels = '';
+  const labelCount = Math.min(6, n);
+  for (let k=0; k<labelCount; k++) {
+    const i = Math.round(k * (n-1) / Math.max(1,labelCount-1));
+    labels += `<text x="${x(i).toFixed(1)}" y="${H-8}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#8E8D96">${fmtDate(data[i].date)}</text>`;
+  }
+
+  container.innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
+      ${grid}
+      <path d="${areaPath}" fill="#FF6A39" opacity="0.08"/>
+      <path d="${linePath}" fill="none" stroke="#FF6A39" stroke-width="2"/>
+      ${points}
+      ${labels}
+    </svg>`;
+}
+
+// ---------- History ----------
+function renderHistory() {
+  const el = $('historyList');
+  if (entries.length === 0) {
+    el.innerHTML = '<div class="list-empty">Nothing logged yet.</div>';
+    return;
+  }
+  const sorted = [...entries].sort((a,b) => (b.date+b.ts).localeCompare(a.date+a.ts));
+  el.innerHTML = '';
+  sorted.slice(0,60).forEach(e => {
+    const row = document.createElement('div');
+    row.className = 'hist-item';
+    row.innerHTML = `
+      <div>
+        <div class="hist-date">${fmtDate(e.date)}${e.isDemo ? '<span class="demo-badge">demo</span>' : ''}</div>
+        <div class="data-primary">${e.trick} <span style="font-weight:400;color:var(--text-muted);font-size:12px;">| ${STAGES[e.stage]}</span></div>
+        ${e.tags.length ? `<div class="hist-tags">${e.tags.join(' &middot; ')}</div>` : ''}
+        ${e.note ? `<div class="hist-note">"${e.note}"</div>` : ''}
+        ${e.videoName ? `<div class="hist-video">&#127909; ${e.videoName}</div>` : ''}
+        <button class="del-btn" data-id="${e.id}">delete</button>
+      </div>
+      <div class="data-metric">${e.made}/${e.attempted}</div>
+    `;
+    el.appendChild(row);
+  });
+  el.querySelectorAll('.del-btn').forEach(btn => {
+    btn.onclick = () => {
+      entries = entries.filter(e => e.id !== btn.dataset.id);
+      saveData();
+      renderUI();
+      renderChart();
+    };
+  });
+}
+
+$('exportBtn').onclick = () => {
+  if (entries.length === 0) return;
+  const header = ['Date','Skill','Stage','Made','Attempted','Pct','Tags','Note','Video'];
+  const rows = entries.map(e => [
+    e.date, e.trick, STAGES[e.stage], e.made, e.attempted,
+    Math.round(100*e.made/e.attempted), e.tags.join('; '),
+    (e.note||'').replace(/[\r\n,]/g,' '), e.videoName||''
+  ].map(v=>`"${v}"`).join(','));
+  const csv = [header.join(','), ...rows].join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'shredlog-export.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+};
+
+// ---------- Library ----------
+function renderLearnGrid() {
+  const el = $('learnGrid');
+  el.innerHTML = '';
+
+  if (tricks.length === 0) {
+    el.innerHTML = '<div class="list-empty">No skills yet — add one from the Log tab.</div>';
+    return;
+  }
+
+  tricks.forEach(skill => {
+    const t = tutorialFor(skill);
+    const card = document.createElement('div');
+    card.className = 'learn-card';
+
+    const thumbHtml = t
+      ? (t.thumb
+          ? `<img class="learn-thumb" src="${t.thumb}" alt="${skill} tutorial thumbnail" />`
+          : `<div class="learn-thumb placeholder">&#9654;</div>`)
+      : `<div class="learn-thumb placeholder">+</div>`;
+
+    const thumbWrap = document.createElement('a');
+    thumbWrap.className = 'learn-thumb-link';
+    if (t) {
+      thumbWrap.href = t.url;
+      thumbWrap.target = '_blank';
+      thumbWrap.rel = 'noopener';
+    } else {
+      thumbWrap.href = '#';
+      thumbWrap.onclick = (e) => { e.preventDefault(); editLink(skill); };
+    }
+    thumbWrap.innerHTML = thumbHtml;
+
+    const info = document.createElement('div');
+    info.className = 'learn-info';
+    info.innerHTML = `
+      <div class="learn-trick">${skill}</div>
+      <div class="learn-source">${t ? t.source : 'No link yet'}</div>
+    `;
+
+    const actions = document.createElement('div');
+    actions.className = 'learn-actions';
+    const editBtn = document.createElement('button');
+    editBtn.textContent = t ? 'Edit' : 'Add link';
+    editBtn.onclick = () => editLink(skill);
+    actions.appendChild(editBtn);
+    if (t) {
+      const clearBtn = document.createElement('button');
+      clearBtn.textContent = 'Remove';
+      clearBtn.onclick = () => {
+        delete tutorials[skill];
+        saveData();
+        renderLearnGrid();
+        renderTutorialLink();
+      };
+      actions.appendChild(clearBtn);
+    }
+
+    card.appendChild(thumbWrap);
+    card.appendChild(info);
+    card.appendChild(actions);
+    el.appendChild(card);
+  });
+}
+
+function editLink(skill) {
+  const existing = tutorials[skill] || {};
+  const url = prompt('Tutorial link for "' + skill + '" (YouTube or any URL):', existing.url || '');
+  if (url === null) return;
+  if (!url.trim()) {
+    delete tutorials[skill];
+  } else {
+    const source = prompt('Label for this link (e.g. channel/title):', existing.source || '') || url.trim();
+    tutorials[skill] = { url: url.trim(), source };
+  }
+  saveData();
+  renderLearnGrid();
+  renderTutorialLink();
+}
+
+$('addLibraryBtn').onclick = async () => {
+  const name = prompt('Skill name (new or existing):');
+  if (!name) return;
+  const trimmed = name.trim();
+  if (!trimmed) return;
+  if (!tricks.includes(trimmed)) tricks.push(trimmed);
+  editLink(trimmed);
+  renderUI();
+};
+
+// ---------- Demo data generator ----------
+function genDemoData() {
+  const skills = [
+    { name: 'Ollie', startStage: 0, weeks: 8, startPct: 30, endPct: 92 },
+    { name: 'Pop Shuvit', startStage: 0, weeks: 7, startPct: 20, endPct: 85 },
+    { name: 'Kickflip', startStage: 0, weeks: 6, startPct: 10, endPct: 65 },
+    { name: 'Tre Flip', startStage: 0, weeks: 3, startPct: 5, endPct: 30 },
+  ];
+  const tags = ['Under-rotated','Foot Slip','Bailed','No Pop','Timing','Over-rotated'];
+  const newEntries = [];
+  const today = todayStr();
+
+  skills.forEach(sk => {
+    let stage = 0;
+    for (let w = sk.weeks; w >= 0; w--) {
+      const sessions = 2 + (w % 2);
+      for (let s = 0; s < sessions; s++) {
+        const dayOffset = -(w*7 + s*2 + (Math.floor(Math.random()*2)));
+        const date = addDays(today, dayOffset);
+        const progress = (sk.weeks - w) / sk.weeks;
+        const basePct = sk.startPct + (sk.endPct - sk.startPct) * progress;
+        const noise = (Math.random()*20 - 10);
+        let pct = Math.max(0, Math.min(100, basePct + noise));
+        const attempted = 10;
+        let made = Math.round(pct/10);
+
+        if (made >= 7 && stage < 3 && Math.random() < 0.25) {
+          stage = Math.min(3, stage+1);
+          made = Math.max(2, made - 3);
+        }
+
+        const entryTags = [];
+        if (made < 7) {
+          const t1 = tags[Math.floor(Math.random()*tags.length)];
+          entryTags.push(t1);
+          if (made < 4 && Math.random() < 0.5) {
+            let t2 = tags[Math.floor(Math.random()*tags.length)];
+            if (t2 !== t1) entryTags.push(t2);
+          }
+        }
+
+        newEntries.push({
+          id: 'demo-' + sk.name.replace(/\s+/g,'') + '-' + date + '-' + s + '-' + Math.random().toString(36).slice(2,5),
+          date,
+          ts: new Date(date+'T12:00:00').toISOString(),
+          trick: sk.name,
+          stage,
+          made, attempted,
+          tags: entryTags,
+          note: '',
+          videoName: null,
+          isDemo: true
+        });
+      }
+    }
+  });
+
+  return newEntries;
+}
+
+$('genDemoBtn').onclick = () => {
+  ['Ollie','Pop Shuvit','Kickflip','Tre Flip'].forEach(t => { if (!tricks.includes(t)) tricks.push(t); });
+  const demo = genDemoData();
+  entries = entries.filter(e => !e.isDemo).concat(demo);
+  saveData();
+  renderLearnGrid();
+  renderChartSkillOptions();
+  renderUI();
+  renderChart();
+  flashStatus('Demo history generated');
+};
+
+$('clearDemoBtn').onclick = () => {
+  entries = entries.filter(e => !e.isDemo);
+  saveData();
+  renderChartSkillOptions();
+  renderUI();
+  renderChart();
+  flashStatus('Demo data cleared');
+};
+
+loadAll();
+</script>
+</body>
+</html>
